@@ -1,6 +1,8 @@
 import 'package:emsi_connect/screens/home_page.dart';
 import 'package:emsi_connect/screens/student_details_page.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -12,71 +14,159 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   
 
-  String _studentName = 'SAGHIR Hiba';
+ User? get user => Supabase.instance.client.auth.currentUser;
 
+  String get _studentName =>
+      (user?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty == true
+          ? (user!.userMetadata!['full_name'] as String)
+          : 'Étudiant';
  
 
+  // Future<void> _editName() async {
+  //   String _studentName = user?.userMetadata?['full_name'];
+  //   final TextEditingController controller =
+  //       TextEditingController(text: _studentName);
+
+  //   final String? newName = await showDialog<String>(
+  //     context: context,
+  //     builder: (dialogContext) {
+  //       return AlertDialog(
+  //         title: const Text('Modifier le nom'),
+  //         content: TextField(
+  //           controller: controller,
+  //           autofocus: true,
+  //           textCapitalization: TextCapitalization.words,
+  //           decoration: const InputDecoration(
+  //             labelText: 'Nom complet',
+  //             hintText: 'Entrez le nouveau nom',
+  //           ),
+  //           onSubmitted: (value) =>
+  //               Navigator.pop(dialogContext, value.trim()),
+  //         ),
+  //         actions: [
+  //           TextButton(
+  //             onPressed: () => Navigator.pop(dialogContext),
+  //             child: const Text('Annuler'),
+  //           ),
+  //           ElevatedButton(
+  //             onPressed: () =>
+  //                 Navigator.pop(dialogContext, controller.text.trim()),
+  //             child: const Text('Valider'),
+  //           ),
+  //         ],
+  //       );
+  //     },
+  //   );
+
+  //   controller.dispose();
+
+  //   if (!mounted) return;
+
+  //   if (newName == null || newName.isEmpty) {
+  //     if (newName != null && newName.isEmpty) {
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         const SnackBar(content: Text('Le nom ne peut pas être vide.')),
+  //       );
+  //     }
+  //     return;
+  //   }
+
+  //   setState(() => _studentName = newName);
+
+  //   ScaffoldMessenger.of(context).showSnackBar(
+  //     SnackBar(content: Text('Nom mis à jour : $newName')),
+  //   );
+  // }
+
+  
+
   Future<void> _editName() async {
-    final TextEditingController controller =
-        TextEditingController(text: _studentName);
+  final currentName = user?.userMetadata?['full_name'] as String? ?? '';
+  final TextEditingController controller =
+      TextEditingController(text: currentName);
 
-    final String? newName = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Modifier le nom'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Nom complet',
-              hintText: 'Entrez le nouveau nom',
-            ),
-            onSubmitted: (value) =>
-                Navigator.pop(dialogContext, value.trim()),
+  final String? newName = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Modifier le nom'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Nom complet',
+            hintText: 'Entrez le nouveau nom',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Annuler'),
-            ),
-            ElevatedButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('Valider'),
-            ),
-          ],
-        );
-      },
-    );
+          onSubmitted: (value) =>
+              Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Valider'),
+          ),
+        ],
+      );
+    },
+  );
 
-    controller.dispose();
+  controller.dispose();
+
+  if (!mounted) return;
+
+  if (newName == null || newName.isEmpty) {
+    if (newName != null && newName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Le nom ne peut pas être vide.')),
+      );
+    }
+    return;
+  }
+
+  // ⚠️ Rien à faire si le nom n'a pas changé
+  if (newName == currentName) return;
+
+  try {
+    // Mise à jour RÉELLE dans Supabase
+    await Supabase.instance.client.auth.updateUser(
+      UserAttributes(data: {'full_name': newName}),
+    );
 
     if (!mounted) return;
 
-    if (newName == null || newName.isEmpty) {
-      if (newName != null && newName.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Le nom ne peut pas être vide.')),
-        );
-      }
-      return;
-    }
-
-    setState(() => _studentName = newName);
+    // Force le rebuild : `user` est un getter, il ne change pas de référence,
+    // donc setState() ne suffit pas à rafraîchir visuellement les métadonnées.
+    // On utilise la clé du StreamBuilder global / ou on recrée l'état.
+    
+    setState(() {});
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Nom mis à jour : $newName')),
+      const SnackBar(content: Text('Nom mis à jour avec succès.')),
+    );
+  } on AuthException catch (e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Erreur : ${e.message}')),
+    );
+  } catch (e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Une erreur est survenue.')),
     );
   }
-
-  
+}
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-
+    
+   
     return Scaffold(
       appBar: AppBar(
         backgroundColor: colors.primary,
@@ -191,7 +281,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 colors: colors,
                 icon: Icons.email_outlined,
                 label: 'Email',
-                value: 'hiba.saghir@emsi-edu.ma',
+                value: user?.email ?? '',
               ),
 
               const SizedBox(height: 12),
@@ -307,6 +397,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
  
   Widget _buildStudentCard(ColorScheme colors) {
+    
     return Container(
       decoration: BoxDecoration(
         // Dégradé pour un effet "carte"

@@ -64,6 +64,7 @@ class CoursesPage extends StatelessWidget {
 
       //   ],
       // ),
+      
       body: ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: modules.length,

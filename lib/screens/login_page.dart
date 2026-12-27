@@ -1,6 +1,6 @@
-import 'package:emsi_connect/screens/home_page.dart';
 import 'package:emsi_connect/screens/register_page.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -15,6 +15,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
 
   bool _showPassword = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -103,27 +104,61 @@ class _LoginPageState extends State<LoginPage> {
 
                     // Bouton Connexion
                     ElevatedButton(
-                      onPressed: () {
-                        if (_formKey.currentState!.validate()) {
-                          // Affichage SnackBar (sans mot de passe)
+                     onPressed: _isLoading
+                    ? null
+                    : () async {
+                        if (!_formKey.currentState!.validate()) return;
+
+                        setState(() {
+                          _isLoading = true;
+                        });
+
+                        try {
+                          await Supabase.instance.client.auth.signInWithPassword(
+                            email: _emailController.text.trim(),
+                            password: _passwordController.text,
+                          );
+
+                          if (!mounted) return;
+
+                          // Navigator.pushReplacement(
+                          //   context,
+                          //   MaterialPageRoute(
+                          //     builder: (context) => const HomePage(),
+                          //   ),
+                          // );
+
+                          //  Plus de Navigator.pushReplacement ici.
+                          // Le StreamBuilder<AuthState> de main.dart détecte la nouvelle
+                          // session et bascule automatiquement vers HomePage.
+
+                        } on AuthException catch (e) {
+                          if (!mounted) return;
+
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${_emailController.text.trim()} : saisie valide !',
-                              ),
+                            SnackBar(content: Text(e.message)),
+                          );
+
+                        } catch (e) {
+                          if (!mounted) return;
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Une erreur est survenue. Veuillez réessayer.'),
                             ),
                           );
-                          // Navigation
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const HomePage(),
-                            ),
-                          );
+
+                        } finally {
+                          if (mounted) {
+                            setState(() {
+                              _isLoading = false;
+                            });
+                          }
                         }
                       },
-                      child: const Text('Vérifier la saisie'),
-                    ),
+                    child: _isLoading
+                        ? const CircularProgressIndicator()
+                        : const Text('Se connecter'),                    ),
                     
                     const SizedBox(height: 15),
                     

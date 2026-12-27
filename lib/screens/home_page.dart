@@ -4,11 +4,21 @@ import 'package:emsi_connect/screens/login_page.dart';
 import 'package:emsi_connect/screens/multimedia_page.dart';
 import 'package:emsi_connect/screens/profile_page.dart';
 import 'package:emsi_connect/screens/settings_page.dart';
+import 'package:emsi_connect/screens/tasks_page.dart';
 import 'package:flutter/material.dart';
 import 'package:emsi_connect/main.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'conversations_page.dart'; 
+
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
+  User? get user => Supabase.instance.client.auth.currentUser;
+
+  String get _studentName =>
+      (user?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty == true
+          ? (user!.userMetadata!['full_name'] as String)
+          : 'Étudiant';
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +30,9 @@ class HomePage extends StatelessWidget {
       {'titre': 'Mon profil', 'icon': Icons.person},
       {'titre': 'Mes tâches', 'icon': Icons.task_alt},
     ];
+
+   
+ 
 
     return Scaffold(
       appBar: AppBar(
@@ -72,14 +85,15 @@ class HomePage extends StatelessWidget {
 
         ],
       ),
+     
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             UserAccountsDrawerHeader(
               decoration: BoxDecoration(color: colors.primary),
-              accountName: const Text('Étudiant EMSI'),
-              accountEmail: const Text('etudiant@emsi.ma'),
+              accountName:  Text(_studentName),
+              accountEmail:  Text(user?.email ?? ''),
               currentAccountPicture: CircleAvatar(
                 backgroundColor: colors.onPrimary,
                 child: Icon(Icons.person, color: colors.primary),
@@ -102,6 +116,18 @@ class HomePage extends StatelessWidget {
                 );
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.task),
+              title: const Text('Mes taches'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const TasksPage()),
+                );
+              },
+            ),
+            
             ListTile(
               leading: const Icon(Icons.person_outline),
               title: const Text('Mon profil'),
@@ -135,7 +161,22 @@ class HomePage extends StatelessWidget {
                 );
               },
             ),
+            ListTile(
+               leading: const Icon(Icons.smart_toy_outlined),
+               title: const Text('Assistant IA'), 
+               onTap: () { 
+                Navigator.pop(context); 
+                Navigator.push( 
+                  context, 
+                  MaterialPageRoute(
+                     builder: (context) => const ConversationsPage(), 
+                     ), 
+                     ); 
+                     }, 
+                     ),
+            
             const Divider(),
+
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Déconnexion'),

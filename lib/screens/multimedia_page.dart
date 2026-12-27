@@ -155,9 +155,9 @@ class _MultimediaPageState extends State<MultimediaPage> {
           return AlertDialog(
             title: const Text('Permission microphone refusée'),
             content: const Text(
-              'Vous avez définitivement refusé l’accès au microphone.\n\n'
+              'Vous avez définitivement refusé l accès au microphone.\n\n'
               'Pour enregistrer une question vocale, veuillez autoriser '
-              'le microphone dans les paramètres de l’application.',
+              'le microphone dans les paramètres de l application.',
             ),
             actions: [
               TextButton(
@@ -294,7 +294,7 @@ class _MultimediaPageState extends State<MultimediaPage> {
             : 'Question vocale enregistrée.',
       );
     } catch (e) {
-      _message('Erreur lors de l’arrêt : $e');
+      _message('Erreur lors de l arrêt : $e');
     } finally {
       _stopwatch.stop();
       _timer?.cancel();
@@ -356,7 +356,7 @@ class _MultimediaPageState extends State<MultimediaPage> {
       canPop: !_recording,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && _recording) {
-          _message('Veuillez arrêter l’enregistrement avant de quitter.');
+          _message('Veuillez arrêter l enregistrement avant de quitter.');
         }
       },
       child: Scaffold(
@@ -425,7 +425,7 @@ class _MultimediaPageState extends State<MultimediaPage> {
               TextButton.icon(
                 onPressed: _clearImage,
                 icon: const Icon(Icons.delete_outline),
-                label: const Text('Effacer l’image'),
+                label: const Text('Effacer l image'),
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.red,
                 ),
@@ -473,7 +473,7 @@ class _MultimediaPageState extends State<MultimediaPage> {
                   Text(
                     _recording
                         ? 'Enregistrement en cours'
-                        : 'Durée de l’enregistrement',
+                        : 'Durée de l enregistrement',
                   ),
                   const Spacer(),
                   Text(

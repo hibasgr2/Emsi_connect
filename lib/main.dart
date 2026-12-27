@@ -1,11 +1,26 @@
+import 'package:emsi_connect/screens/home_page.dart';
+// import 'package:emsi_connect/screens/replace_home_page.dart';
 import 'package:emsi_connect/screens/login_page.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'; 
 
 // Notifier global accessible depuis n'importe quelle page
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 
-void main() {
-  runApp(const MyApp());
+// void main() {
+//   runApp(const MyApp());
+// }
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: 'https://gvczbzmvnffqlxgjbirs.supabase.co',
+    anonKey: 'sb_publishable_uEcdGXUKLSGHlh8ABpPHMg_F75Xrqh7',
+  );
+  runApp(
+     const ProviderScope(
+       child: MyApp(), ), ); 
 }
 
 class MyApp extends StatelessWidget {
@@ -25,7 +40,21 @@ class MyApp extends StatelessWidget {
           theme: _buildTheme(Brightness.light, Colors.pinkAccent),
           // Thème sombre
           darkTheme: _buildTheme(Brightness.dark, Colors.deepPurpleAccent),
-          home: const LoginPage(),
+          home: StreamBuilder<AuthState>(
+            stream: Supabase.instance.client.auth.onAuthStateChange,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Scaffold(
+                  body: Center(child: Text('Erreur d\' authentification')),
+                );
+              }
+              final session = Supabase.instance.client.auth.currentSession;
+              if (session != null) {
+                return const HomePage();
+              }
+              return const LoginPage();
+            },
+          ),
         );
       },
     );
@@ -46,9 +75,7 @@ class MyApp extends StatelessWidget {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           minimumSize: const Size.fromHeight(50),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );
