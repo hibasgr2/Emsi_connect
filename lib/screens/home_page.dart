@@ -1,6 +1,6 @@
 import 'package:emsi_connect/screens/about_page.dart';
 import 'package:emsi_connect/screens/courses_page.dart';
-import 'package:emsi_connect/screens/login_page.dart';
+// import 'package:emsi_connect/screens/login_page.dart';
 import 'package:emsi_connect/screens/multimedia_page.dart';
 import 'package:emsi_connect/screens/profile_page.dart';
 import 'package:emsi_connect/screens/settings_page.dart';
@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:emsi_connect/main.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'conversations_page.dart'; 
+import 'planning_page.dart';
 
 
 class HomePage extends StatelessWidget {
@@ -180,13 +181,17 @@ class HomePage extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Déconnexion'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginPage()),
-                  (route) => false,
-                );
+              // onTap: () {
+              //   Navigator.pop(context);
+              //   Navigator.pushAndRemoveUntil(
+              //     context,
+              //     MaterialPageRoute(builder: (context) => const LoginPage()),
+              //     (route) => false,
+              //   );
+              // },
+              onTap: () async {
+                Navigator.of(context).popUntil((route) => route.isFirst);
+                await Supabase.instance.client.auth.signOut();
               },
             ),
             const Divider(),
@@ -256,6 +261,10 @@ class HomePage extends StatelessWidget {
                         ),
                         child: InkWell(
                           onTap: () {
+                              if (rubrique['titre'] == 'Planning') {
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => const PlanningPage()));
+                                return;
+                              }
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(

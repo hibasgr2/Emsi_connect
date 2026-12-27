@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/conversation.dart';
-import '../viewmodels/chat_viewmodel.dart';
-
-import 'pdf_viewer_page.dart';
 import '../models/message_source.dart';
+import '../viewmodels/chat_viewmodel.dart';
+import 'pdf_viewer_page.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
   final Conversation conversation;
@@ -18,22 +17,21 @@ class ChatPage extends ConsumerStatefulWidget {
 
 class _ChatPageState extends ConsumerState<ChatPage> {
   final _controller = TextEditingController();
+  String _mode = 'auto';
 
-  // [AJOUT 1] État du mode sélectionné
-  // false = Généraliste
-  // true = Assistant EMSI
-  bool _isEmsiMode = false;
+  static const _hints = {
+    'auto': 'Assistant unifié : posez n’importe quelle question',
+    'general': 'Mode généraliste : questions libres',
+    'emsi': 'Mode documentaire : recherche dans la brochure EMSI',
+    'planning': 'Planning intelligent : vos séances et disponibilités',
+  };
 
   @override
   void initState() {
     super.initState();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
-      ref
-          .read(chatViewModelProvider(widget.conversation.id).notifier)
-          .loadMessages();
+      ref.read(chatViewModelProvider(widget.conversation.id).notifier).loadMessages();
     });
   }
 
@@ -43,55 +41,68 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     super.dispose();
   }
 
-
-Widget buildSources(List<MessageSource> sources) {
-  if (sources.isEmpty) {
-    return const SizedBox.shrink();
+  void _send(String text) {
+    text = text.trim();
+    if (text.isEmpty) return;
+    _controller.clear();
+    ref
+        .read(chatViewModelProvider(widget.conversation.id).notifier)
+        .sendMessage(_mode == 'emsi' ? '@emsi $text' : text, mode: _mode);
   }
 
-  return Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Sources documentaires',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
+  // Widget _sources(List<MessageSource> sources) {
+  //   return Column(
+  //     children: [
+  //       for (final source in sources)
+  //         Card(
+  //           child: ListTile(
+  //             leading: const Icon(Icons.picture_as_pdf),
+  //             title: Text(source.source),
+  //             subtitle: Text('Page ${source.pageNumber}, pertinence '
+  //                 '${(source.similarity * 100).toStringAsFixed(1)} %'),
+  //             onTap: () => Navigator.push(
+  //               context,
+  //               MaterialPageRoute(
+  //                 builder: (_) => PdfViewerPage(
+  //                   pdfPath: 'http://localhost:3000/assets/lib/assets/Brochure-EMSI.pdf',
+  //                   pageNumber: source.pageNumber,
+  //                 ),
+  //               ),
+  //             ),
+  //           ),
+  //         ),
+  //     ],
+  //   );
+  // }
+
+
+Widget _sources(List<MessageSource> sources) {
+  return Column(
+    children: [
+      for (final source in sources)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.picture_as_pdf),
+            title: Text(source.source),
+            subtitle: Text(
+              'Page ${source.pageNumber}, pertinence '
+              '${(source.similarity * 100).toStringAsFixed(1)} %',
+            ),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PdfViewerPage(
+                    pdfPath:
+                        'http://localhost:3000/assets/lib/assets/Brochure-EMSI.pdf',
+                    pageNumber: source.pageNumber,
+                  ),
+                ),
+              );
+            },
           ),
         ),
-        const SizedBox(height: 6),
-
-        ...sources.map((source) {
-          return Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.picture_as_pdf,
-                color: Colors.pinkAccent,
-              ),
-              title: Text(source.source),
-              subtitle: Text(
-                'Page ${source.pageNumber} • '
-                'Pertinence : ${(source.similarity * 100).toStringAsFixed(1)} %',
-              ),
-              trailing: const Icon(Icons.open_in_new),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PdfViewerPage(
-                      pdfPath: 'lib/assets/brochure_emsi.pdf',
-                      pageNumber: source.pageNumber,
-                    ),
-                  ),
-                );
-              },
-            ),
-          );
-        }),
-      ],
-    ),
+    ],
   );
 }
 
@@ -100,151 +111,87 @@ Widget buildSources(List<MessageSource> sources) {
     final provider = chatViewModelProvider(widget.conversation.id);
     final chat = ref.watch(provider);
     final colors = Theme.of(context).colorScheme;
-
     final busy = chat.isLoading || chat.isSending;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.conversation.title),
-      ),
-
+      appBar: AppBar(title: Text(widget.conversation.title)),
       body: SafeArea(
         child: Column(
           children: [
-
-            if (chat.isLoading)
-              const LinearProgressIndicator(),
-
-            // [AJOUT 2] Sélecteur du mode de conversation
+            if (busy) const LinearProgressIndicator(),
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment<bool>(
-                    value: false,
-                    label: Text('Généraliste'),
-                    icon: Icon(Icons.chat),
-                  ),
-                  ButtonSegment<bool>(
-                    value: true,
-                    label: Text('Assistant EMSI'),
-                    icon: Icon(Icons.school),
-                  ),
+              padding: const EdgeInsets.all(8),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in const {
+                    'auto': 'Auto',
+                    'general': 'Généraliste',
+                    'emsi': 'EMSI',
+                    'planning': 'Planning intelligent',
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(m.value),
+                      selected: _mode == m.key,
+                      onSelected: busy ? null : (_) => setState(() => _mode = m.key),
+                    ),
                 ],
-
-                selected: {_isEmsiMode},
-
-                // Désactiver le changement pendant une requête
-                onSelectionChanged: busy
-                    ? null
-                    : (selection) {
-                        setState(() {
-                          _isEmsiMode = selection.first;
-                        });
-                      },
               ),
             ),
-
-            // [AJOUT 3] Indication du mode actif
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _isEmsiMode
-                    ? 'Mode documentaire : recherche dans la brochure EMSI'
-                    : 'Mode généraliste : questions libres',
-                style: TextStyle(
-                  color: colors.secondary,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-
-            // Liste des messages
+            Text(_hints[_mode]!, style: TextStyle(color: colors.secondary, fontSize: 12)),
             Expanded(
               child: chat.messages.isEmpty
-                  ? const Center(
-                      child: Text('Posez votre première question'),
-                    )
+                  ? const Center(child: Text('Posez votre première question'))
                   : ListView.builder(
+                      reverse: true, // le dernier message reste visible
                       padding: const EdgeInsets.all(12),
                       itemCount: chat.messages.length,
-
                       itemBuilder: (context, index) {
-                        final message = chat.messages[index];
-
+                        final message = chat.messages[chat.messages.length - 1 - index];
                         return Align(
-                          alignment: message.isUser
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-
+                          alignment:
+                              message.isUser ? Alignment.centerRight : Alignment.centerLeft,
                           child: Container(
-                            constraints: const BoxConstraints(
-                              maxWidth: 320,
-                            ),
-
+                            constraints: const BoxConstraints(maxWidth: 420),
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(12),
-
                             decoration: BoxDecoration(
                               color: message.isUser
                                   ? colors.primaryContainer
                                   : colors.surfaceContainerHighest,
-
                               borderRadius: BorderRadius.circular(16),
                             ),
-
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(message.content),
-
-                                // Afficher les sources uniquement pour les réponses de l'assistant
-                                if (!message.isUser)
-                                  buildSources(message.sources),
+                                SelectableText(message.content),
+                                if (!message.isUser) _sources(message.sources),
                               ],
                             ),
-                            
                           ),
                         );
                       },
                     ),
             ),
-
-            // Indicateur de génération
-            if (chat.isSending)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: Text(
-                  'L’assistant prépare sa réponse...',
-                ),
+            if (chat.choices.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final c in chat.choices)
+                    ActionChip(label: Text(c), onPressed: busy ? null : () => _send(c)),
+                ],
               ),
-
-            // Gestion des erreurs
             if (chat.error != null)
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  children: [
-                    Text(
-                      chat.error!,
-                      style: TextStyle(color: colors.error),
-                    ),
-
-                    TextButton(
-                      onPressed: busy
-                          ? null
-                          : () {
-                              ref.read(provider.notifier).loadMessages();
-                            },
-
-                      child: const Text('Actualiser'),
-                    ),
-                  ],
-                ),
+              Column(
+                children: [
+                  Text(chat.error!, style: TextStyle(color: colors.error)),
+                  TextButton(
+                    onPressed: () => ref.read(provider.notifier).loadMessages(),
+                    child: const Text('Actualiser'),
+                  ),
+                ],
               ),
-
-            // Zone de saisie
             Padding(
               padding: const EdgeInsets.all(12),
               child: Row(
@@ -254,38 +201,16 @@ Widget buildSources(List<MessageSource> sources) {
                       controller: _controller,
                       enabled: !busy,
                       maxLength: 2000,
-
+                      onSubmitted: _send,
                       decoration: const InputDecoration(
                         hintText: 'Votre question...',
-                        border: OutlineInputBorder(),
                         counterText: '',
                       ),
                     ),
                   ),
-
-                  // [MODIFICATION 4] Envoi selon le mode sélectionné
                   IconButton(
                     icon: const Icon(Icons.send),
-
-                    onPressed: busy || chat.error != null
-                        ? null
-                        : () {
-                            final text = _controller.text.trim();
-
-                            if (text.isEmpty) return;
-
-                            // Ajouter automatiquement @emsi
-                            // uniquement en mode Assistant EMSI
-                            final message = _isEmsiMode
-                                ? '@emsi $text'
-                                : text;
-
-                            _controller.clear();
-
-                            ref
-                                .read(provider.notifier)
-                                .sendMessage(message);
-                          },
+                    onPressed: busy || chat.error != null ? null : () => _send(_controller.text),
                   ),
                 ],
               ),

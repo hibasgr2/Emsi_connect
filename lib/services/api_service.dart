@@ -1,7 +1,7 @@
-
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ApiService {
   static const String baseUrl = String.fromEnvironment(
@@ -10,58 +10,33 @@ class ApiService {
   );
 
   Future<Map<String, dynamic>> sendMessage(
-    List<Map<String, String>> messages,
-  ) async {
+    List<Map<String, String>> messages, {
+    String mode = 'auto',
+    String conversationId = '',
+  }) async {
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
     final response = await http
         .post(
           Uri.parse('$baseUrl/chat'),
           headers: {
             'Content-Type': 'application/json',
+            if (token != null) 'Authorization': 'Bearer $token',
           },
           body: jsonEncode({
             'messages': messages,
+            'mode': mode,
+            'conversation_id': conversationId,
           }),
         )
-        .timeout(const Duration(seconds: 130));
+        .timeout(const Duration(seconds: 260));
 
     if (response.statusCode != 200) {
-      throw Exception(
-        'Erreur API : ${response.statusCode} - ${response.body}',
-      );
+      throw Exception('Erreur API : ${response.statusCode}');
     }
-
-    final data = jsonDecode(response.body);
-
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map<String, dynamic>) {
       throw Exception('Format de réponse API invalide.');
     }
-
     return data;
   }
 }
-
-
-// import 'dart:convert';
-
-// import 'package:http/http.dart' as http;
-
-// class ApiService {
-//   static const String baseUrl = String.fromEnvironment(
-//     'API_BASE_URL',
-//     defaultValue: 'http://127.0.0.1:8000',
-//   );
-//   Future<Map<String, dynamic>> sendMessage(List<Map<String, String>> messages) async {
-//     final response = await http
-//         .post(
-//           Uri.parse('$baseUrl/chat'),
-//           headers: {'Content-Type': 'application/json'},
-//           body: jsonEncode({'messages': messages}),
-//         )
-//         .timeout(const Duration(seconds: 130));
-//     if (response.statusCode != 200) {
-//       throw Exception('Erreur API : ${response.statusCode}');
-//     }
-//     final data = jsonDecode(response.body);
-//     return data['answer'] as Map<String, dynamic>;
-//   }
-// }
